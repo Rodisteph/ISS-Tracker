@@ -11,53 +11,65 @@ import MapKit
 
 
 
+import SwiftUI
+import MapKit
+
 struct ContentView: View {
     @State private var peopleVM = PeopleViewModel()
     @State private var locationVM = LocationViewModel()
 
     var body: some View {
         NavigationStack {
-            VStack {
+            Group {
+              
+                if peopleVM.isLoading {
+                    ProgressView("Loading...")
 
-  
-                Map {
-                    Marker("ISS", coordinate: CLLocationCoordinate2D(
-                        latitude: locationVM.issLatitude,
-                        longitude: locationVM.issLongitude
-                    ))
-                }
-                .mapStyle(.hybrid)
-                .frame(height: 250)
+              
+                } else if let error = peopleVM.errorMessage {
+                    Text("Error: \(error)")
 
-            
-                Text("Lat: \(locationVM.issLatitude)")
-                Text("Lon: \(locationVM.issLongitude)")
+                } else {
+                    VStack {
+                        
+                        Map {
+                            Marker("ISS", coordinate: CLLocationCoordinate2D(
+                                latitude: locationVM.issLatitude,
+                                longitude: locationVM.issLongitude
+                            ))
+                        }
+                        .mapStyle(.hybrid)
+                        .frame(height: 250)
 
-                
-                List(peopleVM.peoples) { person in
-                    VStack(alignment: .leading) {
-                        Text(person.name).font(.headline)
-                        Text(person.craft).font(.caption)
+                   
+                        Text("Lat: \(locationVM.issLatitude)")
+                        Text("Lon: \(locationVM.issLongitude)")
+
+                       
+                        List(peopleVM.peoples.sorted { $0.craft < $1.craft }) { person in
+                            VStack(alignment: .leading) {
+                                Text(person.name).font(.headline)
+                                Text(person.craft).font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        .refreshable {
+                            await peopleVM.loadPeople()
+                            await locationVM.loadISSLocation()
+                        }
                     }
-                }
-                .refreshable {
-                    await peopleVM.loadPeople()
-    
                 }
             }
             .navigationTitle("Astronauts in space \(peopleVM.peoples.count)")
             .task {
                 await peopleVM.loadPeople()
-
-                while true {
-                    await locationVM.loadISSLocation()
-                    try? await Task.sleep(for: .seconds(5))
-                }
+                await locationVM.loadISSLocation()
             }
-
         }
     }
 }
+
 
 #Preview {
     ContentView()
